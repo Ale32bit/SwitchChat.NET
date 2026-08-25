@@ -20,7 +20,7 @@
     <Version>1.1.1</Version>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <LangVersion>default</LangVersion>
-    <PackageLicenseUrl>https://github.com/Ale32bit/SwitchChat.NET/blob/main/LICENSE.txt</PackageLicenseUrl>
+    <PackageLicenseUrl></PackageLicenseUrl>
   </PropertyGroup>
 
   <ItemGroup>
