@@ -9,6 +9,6 @@ namespace SwitchChatNet.Models;
 public class RenderedTextObject
 {
     public string? Text { get; set; }
-    public IEnumerable<RenderedTextObject> Extra { get; set; }
+    public IEnumerable<RenderedTextObject>? Extra { get; set; }
 
 }

@@ -3,11 +3,9 @@ using SwitchChatNet.Models;
 using SwitchChatNet.Models.Events;
 using SwitchChatNet.Models.Packets;
 using System.Net.WebSockets;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Timers;
 
 namespace SwitchChatNet;
 
@@ -47,10 +45,10 @@ public class Client
     private readonly string? _token;
     private readonly Uri _endpoint;
 
-    private IEnumerable<Capability> _capabilities = Array.Empty<Capability>();
-    private List<User> _players = new();
+    private HashSet<Capability> _capabilities = [];
+    private List<User> _players = [];
 
-    private Queue<QueueMessage> _messages = new();
+    private Queue<QueueMessage> _messages = [];
     private int _queueCounter = 0;
     private readonly TimeSpan _queueDelay = TimeSpan.FromMilliseconds(500);
     private bool _processingQueue = false;
@@ -58,7 +56,7 @@ public class Client
     private readonly Dictionary<int, TaskCompletionSource<bool>> _messageTcs = new();
     private readonly TimeSpan _restartDelay = TimeSpan.FromSeconds(60);
 
-    public Client(string? token = null, Uri? endpoint = default)
+    public Client(string? token = null, Uri? endpoint = null)
     {
         _token = token;
         _endpoint = endpoint ?? ServerEndpoint;
@@ -76,7 +74,8 @@ public class Client
     /// <param name="mode"></param>
     /// <param name="cancellationToken"></param>
     /// <returns>Whether is succeeded</returns>
-    public Task<bool> SayAsync(string text, string? name = null, FormattingMode? mode = null, CancellationToken cancellationToken = default)
+    public Task<bool> SayAsync(string text, string? name = null, FormattingMode? mode = null,
+        CancellationToken cancellationToken = default)
     {
         name ??= DefaultName;
         mode ??= DefaultFormattingMode;
@@ -91,11 +90,11 @@ public class Client
                 Name = name,
                 Mode = mode,
             },
-            Tcs = new(),
+            Tcs = new TaskCompletionSource<bool>(),
         };
 
         _messages.Enqueue(message);
-        ProcessQueue();
+        ProcessQueue().ConfigureAwait(false);
 
         return message.Tcs.Task;
     }
@@ -109,7 +108,8 @@ public class Client
     /// <param name="mode"></param>
     /// <param name="cancellationToken"></param>
     /// <returns>Whether it succeeded. Will return false if the player is not found.</returns>
-    public Task<bool> TellAsync(string user, string text, string? name = null, FormattingMode? mode = null, CancellationToken cancellationToken = default)
+    public Task<bool> TellAsync(string user, string text, string? name = null, FormattingMode? mode = null,
+        CancellationToken cancellationToken = default)
     {
         name ??= DefaultName;
         mode ??= DefaultFormattingMode;
@@ -127,11 +127,11 @@ public class Client
                 Name = name,
                 Mode = mode,
             },
-            Tcs = new(),
+            Tcs = new TaskCompletionSource<bool>(),
         };
 
         _messages.Enqueue(message);
-        ProcessQueue();
+        ProcessQueue().ConfigureAwait(false);
 
         return message.Tcs.Task;
     }
@@ -146,8 +146,8 @@ public class Client
     {
         if (_wsClient != null)
         {
-            if(_wsClient.State != WebSocketState.Closed)
-                await _wsClient.CloseAsync(WebSocketCloseStatus.NormalClosure, null, cancellationToken);
+            if (_wsClient.State != WebSocketState.Closed)
+                await _wsClient.CloseAsync(WebSocketCloseStatus.NormalClosure, "reconnecting", cancellationToken);
             _wsClient.Dispose();
         }
 
@@ -193,8 +193,12 @@ public class Client
             Running = false;
 
         _processingQueue = false;
-        await _wsClient.CloseAsync(WebSocketCloseStatus.NormalClosure, null, cancellationToken);
-        _wsClient.Dispose();
+
+        if (_wsClient is not null)
+        {
+            await _wsClient.CloseAsync(WebSocketCloseStatus.NormalClosure, "closing", cancellationToken);
+            _wsClient?.Dispose();
+        }
     }
 
     /// <summary>
@@ -224,6 +228,11 @@ public class Client
 
     private async Task ListenAsync(CancellationToken cancellationToken = default)
     {
+        if (_wsClient is null)
+        {
+            throw new InvalidOperationException("WebSocket client is not initialized.");
+        }
+        
         var buffer = new byte[4096];
         var builder = new StringBuilder();
 
@@ -257,7 +266,7 @@ public class Client
             case "hello":
                 var hello = Parse<HelloPacket>(e.Payload);
                 Owner = hello.LicenseOwner;
-                _capabilities = hello.Capabilities.Select(c => Enum.Parse<Capability>(c, true)).ToArray();
+                _capabilities = hello.Capabilities.Select(c => Enum.Parse<Capability>(c, true)).ToHashSet();
 
                 Running = true;
                 OnReady?.Invoke(this, EventArgs.Empty);
@@ -399,7 +408,7 @@ public class Client
             return;
 
         _processingQueue = true;
-        while(_processingQueue && _messages.TryDequeue(out var message))
+        while (_processingQueue && _messages.TryDequeue(out var message))
         {
             var request = JsonSerializer.Serialize(message.Request, JsonSerializerOptions);
             var payload = Encoding.UTF8.GetBytes(request);
@@ -407,6 +416,7 @@ public class Client
             await _wsClient.SendAsync(payload, WebSocketMessageType.Text, true, CancellationToken.None);
             await Task.Delay(_queueDelay);
         }
+
         _processingQueue = false;
     }
 
@@ -417,6 +427,7 @@ public class Client
             new JsonStringEnumConverter(JsonNamingPolicy.CamelCase),
         },
     };
+
     private static T? Parse<T>(string json)
     {
         return JsonSerializer.Deserialize<T>(json, JsonSerializerOptions);

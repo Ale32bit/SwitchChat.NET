@@ -1,25 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>netstandard2.1</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <Title>SwitchChat.NET</Title>
     <PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
-    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
     <IncludeSymbols>True</IncludeSymbols>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/Ale32bit/SwitchChat.NET.git</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/Ale32bit/SwitchChat.NET</PackageProjectUrl>
-    <Copyright>2023 AlexDevs</Copyright>
+    <Copyright>2026 AlexDevs</Copyright>
     <Description>Library to interface with the chatbox on SwitchCraft</Description>
     <Authors>AlexDevs</Authors>
     <PackageTags>switchcraft, chatbox</PackageTags>
     <AssemblyVersion></AssemblyVersion>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <LangVersion>default</LangVersion>
+    <PackageLicenseUrl>https://github.com/Ale32bit/SwitchChat.NET/blob/main/LICENSE.txt</PackageLicenseUrl>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,6 +32,10 @@
       <Pack>True</Pack>
       <PackagePath>\</PackagePath>
     </None>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="10.0.11" />
   </ItemGroup>
 
 </Project>
